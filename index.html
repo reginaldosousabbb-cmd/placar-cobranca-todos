@@ -481,9 +481,12 @@
 const nomes = ["Alexandre","Kalissa","Maria","Nayara","Yara","Ivoneide","Joao Pedro","Carla R","Daiane F","Dayane F","Eduardo B","Gabriela P","Jeovanna L","Joao V","Karolyny K","Lais R","Luzia M","Mariana B","Wanessa M"];
 
 // ---- CONFIGURAÇÃO DO ADMIN (só quem edita este arquivo mexe aqui) ----
-// Cole aqui o link CSV publicado da aba "Resumo por Operador" do Painel Central.
+// Cole aqui o link CSV publicado da aba "Resumo por Operador" do Painel Central da TARDE.
 // Os colaboradores NÃO veem nem conseguem editar este link — só o botão "Atualizar agora".
 const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRaQGrQ3oCX3AXj0LiHcfMbKSBANM8BD2bpoICo5jbPmJZlKdI9y9_wzLmWHzDhyxCAgR88WxcnBrbb/pub?gid=1612982622&single=true&output=csv";
+// Cole aqui o link CSV publicado da aba "Resumo por Operador" do Painel Central da MANHÃ.
+// Este placar (Todos) busca dos dois e junta tudo. Deixe "" se não tiver outro painel.
+const CSV_URL_2 = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTtDWGRMhofmsrMK8srGX2xEJMhYa-JrNBdCfV4dECK4e7xhCycs7chNMqXzuHHVsQsi4muyvQ4NpEF/pub?gid=365163685&single=true&output=csv";
 // Cole aqui o link CSV publicado da aba "Histórico Consolidado" do Painel Central.
 // Publique especificamente essa aba (Arquivo > Compartilhar > Publicar na Web > CSV).
 // Deixe como "" (vazio) que o seletor "Ver dia" fica com só a opção "Hoje", sem dar erro.
@@ -772,10 +775,22 @@ async function syncFromSheet(){
   if (!autoSourceUrl || viewingHistory) return;
   const requestId = ++syncRequestCounter; // marca esta busca com um número único
   try{
-    const { values, negs } = await fetchFromSheet(autoSourceUrl);
+    const urls = [autoSourceUrl];
+    if (CSV_URL_2 && CSV_URL_2.startsWith('http')) urls.push(CSV_URL_2);
+
+    // Busca todas as fontes em paralelo e junta os resultados por nome
+    const resultados = await Promise.all(urls.map(u => fetchFromSheet(u)));
     if (requestId !== syncRequestCounter){
       return; // já existe uma busca mais recente em andamento — descarta este resultado desatualizado
     }
+
+    const values = nomes.map(() => 0);
+    const negs = nomes.map(() => 0);
+    resultados.forEach(r => {
+      r.values.forEach((v, i) => { if (v) values[i] = v; });
+      r.negs.forEach((n, i) => { if (n) negs[i] = n; });
+    });
+
     values.forEach((v, i) => {
       document.getElementById('val-'+i).value = v;
     });
